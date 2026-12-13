@@ -248,7 +248,7 @@ namespace BDArmory.UI
 
         #region Textures
 
-        public static string textureDir = "BDArmory/Textures/";
+        public const string textureDir = "BDArmory/Textures/"; // Note: using const instead of static readonly bakes the string in at compile time, avoiding potential TypeInitializationException errors.
 
         bool cursorOnGUI = false;
         bool drawCursor;
