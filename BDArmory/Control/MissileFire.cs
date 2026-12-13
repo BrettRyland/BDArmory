@@ -1014,7 +1014,7 @@ UI_FloatRange(minValue = 1f, maxValue = 10, stepIncrement = 0.1f, scene = UI_Sce
                     using (List<ModuleRadar>.Enumerator rd = radars.GetEnumerator())
                         while (rd.MoveNext())
                         {
-                            if (rd.Current != null || rd.Current.CanLock)
+                            if (rd.Current != null && rd.Current.CanLock)
                             {
                                 // Only enable radars and passive sonar, wouldn't want to ping the enemy
                                 if (rd.Current.sonarMode != ModuleRadar.SonarModes.Active)
@@ -2946,7 +2946,7 @@ UI_FloatRange(minValue = 1f, maxValue = 10, stepIncrement = 0.1f, scene = UI_Sce
                         using (List<ModuleRadar>.Enumerator rd = radars.GetEnumerator())
                             while (rd.MoveNext())
                             {
-                                if ((rd.Current != null || rd.Current.CanLock) && rd.Current.sonarMode == ModuleRadar.SonarModes.None)
+                                if (rd.Current != null && rd.Current.CanLock && rd.Current.sonarMode == ModuleRadar.SonarModes.None)
                                 {
                                     rd.Current.EnableSensor();
                                     _radarsEnabled = true;

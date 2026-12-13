@@ -370,6 +370,7 @@ namespace BDArmory.Radar
             lockedTargetIndexes = new List<int>();
             lockedTargetList = new List<TargetSignatureData>();
             availableExternalVRDs = new List<VesselRadarData>();
+            availableExternalSensors = new List<ModuleExternalSensor>();
 
             distanceStyle = new GUIStyle
             {
@@ -452,7 +453,8 @@ namespace BDArmory.Radar
             yield return new WaitWhile(() => !FlightGlobals.ready || (vessel is not null && (vessel.packed || !vessel.loaded)));
             yield return new WaitForFixedUpdate();
 
-            RecoverLinkedExternalSensors();
+            if (weaponManager)
+                RecoverLinkedExternalSensors();
 
             radarsReady = true;
         }
@@ -501,7 +503,8 @@ namespace BDArmory.Radar
                     if (v.Current == null) continue;
                     linkedSensorGroups += $"{v.Current.part.partName},";
                 }
-            weaponManager.linkedExternalSensors = linkedSensorGroups;
+            if (weaponManager)
+                weaponManager.linkedExternalSensors = linkedSensorGroups;
         }
         int externalSensorsToBeRecovered;
 
@@ -596,7 +599,8 @@ namespace BDArmory.Radar
         private void UpdateRangeCapability()
         {
             _maxRadarRange = 0;
-            availableExternalSensors = BDATargetManager.GetExternalSensorTypes(weaponManager.Team);
+            if (weaponManager) availableExternalSensors = BDATargetManager.GetExternalSensorTypes(weaponManager.Team);
+            else availableExternalSensors.Clear();
             if (availableRadars.Count > 0)
             {
                 _maxRadarRange = Mathf.Max(_maxRadarRange, MaxRadarRange());
@@ -1897,7 +1901,7 @@ namespace BDArmory.Radar
                     numberOfAvailableLinks++;
                 }
 
-            if (availableExternalSensors == null)
+            if (availableExternalSensors.Count == 0)
             {
                 GUI.EndGroup();
                 return;
