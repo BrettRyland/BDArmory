@@ -12,7 +12,6 @@ using BDArmory.Settings;
 using BDArmory.Weapons;
 using BDArmory.Weapons.Missiles;
 using BDArmory.UI;
-using BDArmory.VesselSpawning;
 using BDArmory.Modules;
 
 namespace BDArmory.Utils
@@ -316,7 +315,7 @@ namespace BDArmory.Utils
             if (vessel == null || !registry.ContainsKey(vessel)) return; // If the vessel is null or isn't in the registry, ignore it.
             OnVesselModified(vessel, true); // Force re-scanning the vessel.
         }
-        
+
         /// <summary>
         /// Clean up registry entries related the the vessel that is being destroyed.
         /// Any that are missed here will be cleaned up by the next call to CleanRegistries.
@@ -495,6 +494,59 @@ namespace BDArmory.Utils
             registryNamedModuleParts = registryNamedModuleParts.Where(kvp => kvp.Key != null).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null vessel entries. We can't clear the empty entries as we want to know if there are none.
             // Clean the part counts registry.
             vesselPartCounts = vesselPartCounts.Where(kvp => kvp.Key != null).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+
+            CleanNonBDArmoryMemoryLeaks();
+        }
+
+        /// <summary>
+        /// Various base KSP memory leaks not directly related to BDArmory, but exacerbated by BDA's long-running tournaments.
+        /// </summary>
+        public static void CleanNonBDArmoryMemoryLeaks()
+        {
+            { // FlightGlobals.PersistentLoadedPartIds keeps a list of loaded parts during a flight scene, but doesn't drop references when parts get destroyed.
+                var pids = FlightGlobals.PersistentLoadedPartIds;
+                var deadpids = pids.Keys.Where(k => pids[k] == null).ToList();
+                foreach (var id in deadpids)
+                    pids.Remove(id);
+            }
+            { // Similarly for FlightGlobals.PersistentUnloadedPartIds, which keeps ProtoPartSnapshots references.
+                var pids = FlightGlobals.PersistentUnloadedPartIds;
+                var deadpids = pids.Keys.Where(k => pids[k] == null).ToList();
+                foreach (var id in deadpids)
+                    pids.Remove(id);
+            }
+            { // And for FlightGlobals.PersistentVesselIds, which keeps vessel references.
+                var pids = FlightGlobals.PersistentVesselIds;
+                var deadpids = pids.Keys.Where(k => pids[k] == null).ToList();
+                foreach (var id in deadpids)
+                    pids.Remove(id);
+            }
+            { // Clean up inactive ProtoVessels in the flight state.
+                var protoVessels = HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef == null).ToList();
+                foreach (var protoVessel in protoVessels)
+                {
+                    if (protoVessel == null) continue;
+                    try
+                    {
+                        ShipConstruction.RecoverVesselFromFlight(protoVessel, HighLogic.CurrentGame.flightState, true);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogError($"[BDArmory.VesselModuleRegistry]: Exception thrown while removing vessel: {e.Message}");
+                    }
+                    if (protoVessel == null) continue;
+                    if (protoVessel.protoPartSnapshots != null)
+                    {
+                        foreach (var protoPart in protoVessel.protoPartSnapshots)
+                        {
+                            protoPart.modules.Clear();
+                            protoPart.pVesselRef = null;
+                            protoPart.partRef = null;
+                        }
+                        protoVessel.protoPartSnapshots.Clear();
+                    }
+                }
+            }
         }
 
         /// <summary>

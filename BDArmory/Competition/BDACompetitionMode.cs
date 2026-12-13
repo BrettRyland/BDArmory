@@ -713,7 +713,6 @@ namespace BDArmory.Competition
 
             //clear target database so pilots don't attack yet
             BDATargetManager.ClearDatabase();
-            CleanUpKSPsDeadReferences();
             RunDebugChecks();
 
             if (pilots.Count < (competitionType != CompetitionType.WAYPOINTS ? 2 : 1))
@@ -4395,54 +4394,6 @@ namespace BDArmory.Competition
             Debug.Log($"DEBUG {Time.realtimeSinceStartup - startRealTime}s {500} iters: {countParts} WMs on {countVessels} vessels (using VesselModuleRegistry)");
 
             competitionStatus.Add("Done.");
-        }
-
-        public void CleanUpKSPsDeadReferences()
-        {
-            var toRemove = new List<uint>();
-            foreach (var key in FlightGlobals.PersistentVesselIds.Keys)
-                if (FlightGlobals.PersistentVesselIds[key] == null) toRemove.Add(key);
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {toRemove.Count} null persistent vessel references.");
-            foreach (var key in toRemove) FlightGlobals.PersistentVesselIds.Remove(key);
-
-            toRemove.Clear();
-            foreach (var key in FlightGlobals.PersistentLoadedPartIds.Keys)
-                if (FlightGlobals.PersistentLoadedPartIds[key] == null) toRemove.Add(key);
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {toRemove.Count} null persistent loaded part references.");
-            foreach (var key in toRemove) FlightGlobals.PersistentLoadedPartIds.Remove(key);
-
-            // Usually doesn't find any.
-            toRemove.Clear();
-            foreach (var key in FlightGlobals.PersistentUnloadedPartIds.Keys)
-                if (FlightGlobals.PersistentUnloadedPartIds[key] == null) toRemove.Add(key);
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {toRemove.Count} null persistent unloaded part references.");
-            foreach (var key in toRemove) FlightGlobals.PersistentUnloadedPartIds.Remove(key);
-
-            var protoVessels = HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef == null).ToList();
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) if (protoVessels.Count > 0) { Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {protoVessels.Count} inactive ProtoVessels in flightState."); }
-            foreach (var protoVessel in protoVessels)
-            {
-                if (protoVessel == null) continue;
-                try
-                {
-                    ShipConstruction.RecoverVesselFromFlight(protoVessel, HighLogic.CurrentGame.flightState, true);
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[BDArmory.BDACompetitionMode]: Exception thrown while removing vessel: {e.Message}");
-                }
-                if (protoVessel == null) continue;
-                if (protoVessel.protoPartSnapshots != null)
-                {
-                    foreach (var protoPart in protoVessel.protoPartSnapshots)
-                    {
-                        protoPart.modules.Clear();
-                        protoPart.pVesselRef = null;
-                        protoPart.partRef = null;
-                    }
-                    protoVessel.protoPartSnapshots.Clear();
-                }
-            }
         }
     }
 }
