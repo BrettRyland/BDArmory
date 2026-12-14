@@ -713,7 +713,6 @@ namespace BDArmory.Competition
 
             //clear target database so pilots don't attack yet
             BDATargetManager.ClearDatabase();
-            RunDebugChecks();
 
             if (pilots.Count < (competitionType != CompetitionType.WAYPOINTS ? 2 : 1))
             {
@@ -4077,67 +4076,6 @@ namespace BDArmory.Competition
             }
         }
         #endregion
-
-        public void CheckMemoryUsage() // DEBUG
-        {
-            List<string> strings =
-            [
-                "System memory: " + SystemInfo.systemMemorySize + "MB",
-                "Reserved: " + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / 1024 / 1024 + "MB",
-                "Allocated: " + UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1024 / 1024 + "MB",
-                "Mono heap: " + UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1024 / 1024 + "MB",
-                "Mono used: " + UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1024 / 1024 + "MB",
-                "GfxDriver: " + UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / 1024 / 1024 + "MB",
-                "plus unspecified runtime (native) memory.",
-            ];
-            Debug.Log("[BDArmory.BDACompetitionMode]: Memory Usage: " + string.Join(", ", strings));
-        }
-
-        public void CheckNumbersOfThings() // DEBUG
-        {
-            List<string> strings =
-            [
-                "FlightGlobals.Vessels: " + FlightGlobals.Vessels.Count,
-                "Non-competitors to remove: " + nonCompetitorsToRemove.Count,
-                "EffectBehaviour<ParticleSystem>: " + EffectBehaviour.FindObjectsOfType<ParticleSystem>().Length,
-                "EffectBehaviour<KSPParticleEmitter>: " + EffectBehaviour.FindObjectsOfType<KSPParticleEmitter>().Length,
-                "KSPParticleEmitters: " + FindObjectsOfType<KSPParticleEmitter>().Length,
-                "KSPParticleEmitters including inactive: " + Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Length,
-            ];
-            Debug.Log("DEBUG " + string.Join(", ", strings));
-            Dictionary<string, int> emitterNames = new Dictionary<string, int>();
-            foreach (var pe in Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Cast<KSPParticleEmitter>())
-            {
-                if (!pe.isActiveAndEnabled)
-                {
-                    if (emitterNames.ContainsKey(pe.gameObject.name))
-                        ++emitterNames[pe.gameObject.name];
-                    else
-                        emitterNames.Add(pe.gameObject.name, 1);
-                }
-            }
-            Debug.Log("DEBUG inactive/disabled emitter names: " + string.Join(", ", emitterNames.OrderByDescending(kvp => kvp.Value).Select(pe => pe.Key + ":" + pe.Value)));
-
-            strings.Clear();
-            strings.Add("Parts: " + FindObjectsOfType<Part>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Part)).Length);
-            strings.Add("Vessels: " + FindObjectsOfType<Vessel>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Vessel)).Length);
-            strings.Add("GameObjects: " + FindObjectsOfType<GameObject>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(GameObject)).Length);
-            strings.Add($"FlightState ProtoVessels: {HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef != null).Count()} active of {HighLogic.CurrentGame.flightState.protoVessels.Count}");
-            Debug.Log("DEBUG " + string.Join(", ", strings));
-
-            strings.Clear();
-            foreach (var pool in FindObjectsOfType<ObjectPool>())
-                strings.Add($"{pool.poolObjectName}:{pool.size}");
-            Debug.Log("DEBUG Object Pools: " + string.Join(", ", strings));
-        }
-
-        public void RunDebugChecks()
-        {
-            CheckMemoryUsage();
-#if DEBUG
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) CheckNumbersOfThings();
-#endif
-        }
 
         public IEnumerator CheckGCPerformance()
         {

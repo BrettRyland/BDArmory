@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Reflection;
 
 using BDArmory.Competition;
 using BDArmory.Control;
@@ -547,7 +548,117 @@ namespace BDArmory.Utils
                     }
                 }
             }
+            { // PartSet GameEvent subscriptions.
+              // PartSet.HookEvents() subscribes to onPartResourceFlowStateChange and onPartResourceFlowModeChange and only unsubscribes in its finalizer.
+              // New PartSets are built every time a vessel loses parts.
+
+                // var subscriberCounts = GetGameEventsSubscriberCounts();
+                // var subscriberCountsDelta = subscriberCounts.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+                // foreach (var kvp in prevSubscriberCounts)
+                //     subscriberCountsDelta[kvp.Key] = subscriberCountsDelta.GetValueOrDefault(kvp.Key) - kvp.Value;
+                // foreach(var kvp in subscriberCountsDelta.Where(kvp => kvp.Value != 0).OrderBy(kvp => Math.Abs(kvp.Value)))
+                //     Debug.Log($"DEBUG [{kvp.Key}] Subscriber Count Delta: {subscriberCountsDelta[kvp.Key]} (total: {subscriberCounts.GetValueOrDefault(kvp.Key)})");
+                // prevSubscriberCounts = subscriberCounts;
+            }
+            { // Other subscriptions: ModuleCargoPart, OnEVAContructionMode, ModuleInventoryPart, KerbalEVA.
+            }
+            CheckMemoryUsage();
+#if DEBUG
+            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) CheckNumbersOfThings();
+#endif
         }
+
+        public static void CheckMemoryUsage()
+        {
+            List<string> strings =
+            [
+                "System memory: " + SystemInfo.systemMemorySize + "MB",
+                "Reserved: " + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / 1024 / 1024 + "MB",
+                "Allocated: " + UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1024 / 1024 + "MB",
+                "Mono heap: " + UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1024 / 1024 + "MB",
+                "Mono used: " + UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1024 / 1024 + "MB",
+                "GfxDriver: " + UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / 1024 / 1024 + "MB",
+                "plus unspecified runtime (native) memory.",
+            ];
+            Debug.Log("[BDArmory.BDACompetitionMode]: Memory Usage: " + string.Join(", ", strings));
+        }
+
+        // private Dictionary<string, int> prevGameObjectCounts = [];
+        public static void CheckNumbersOfThings()
+        {
+            List<string> strings =
+            [
+                "FlightGlobals.Vessels: " + FlightGlobals.Vessels.Count,
+                "EffectBehaviour<ParticleSystem>: " + EffectBehaviour.FindObjectsOfType<ParticleSystem>().Length,
+                "EffectBehaviour<KSPParticleEmitter>: " + EffectBehaviour.FindObjectsOfType<KSPParticleEmitter>().Length,
+                "KSPParticleEmitters: " + FindObjectsOfType<KSPParticleEmitter>().Length,
+                "KSPParticleEmitters including inactive: " + Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Length,
+            ];
+            Debug.Log("DEBUG " + string.Join(", ", strings));
+            Dictionary<string, int> emitterNames = new Dictionary<string, int>();
+            foreach (var pe in Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Cast<KSPParticleEmitter>())
+            {
+                if (!pe.isActiveAndEnabled)
+                {
+                    if (emitterNames.ContainsKey(pe.gameObject.name))
+                        ++emitterNames[pe.gameObject.name];
+                    else
+                        emitterNames.Add(pe.gameObject.name, 1);
+                }
+            }
+            Debug.Log("DEBUG inactive/disabled emitter names: " + string.Join(", ", emitterNames.OrderByDescending(kvp => kvp.Value).Select(pe => pe.Key + ":" + pe.Value)));
+
+            strings.Clear();
+            strings.Add("Parts: " + FindObjectsOfType<Part>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Part)).Length);
+            strings.Add("Vessels: " + FindObjectsOfType<Vessel>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Vessel)).Length);
+            strings.Add("GameObjects: " + FindObjectsOfType<GameObject>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(GameObject)).Length);
+            strings.Add($"FlightState ProtoVessels: {HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef != null).Count()} active of {HighLogic.CurrentGame.flightState.protoVessels.Count}");
+            Debug.Log("DEBUG " + string.Join(", ", strings));
+
+            strings.Clear();
+            foreach (var pool in FindObjectsOfType<ObjectPool>())
+                strings.Add($"{pool.poolObjectName}:{pool.size}");
+            Debug.Log("DEBUG Object Pools: " + string.Join(", ", strings));
+
+            // {
+            //     var gameObjects = FindObjectsOfType<GameObject>();
+            //     var gameObjectCounts = gameObjects.GroupBy(go => go.name).ToDictionary(g => g.Key, g => g.Count());
+            //     Debug.Log($"DEBUG Top-10 Active GameObject counts: {string.Join(", ", gameObjectCounts.OrderByDescending(kvp => kvp.Value).Take(10).Select(kvp => kvp.Key + ":" + kvp.Value))}, number of singular Active GameObjects: {gameObjectCounts.Count(kvp => kvp.Value == 1)}, number of unique Active GameObjects: {gameObjectCounts.Count}");
+            // }
+            // {
+            //     var gameObjects = Resources.FindObjectsOfTypeAll<GameObject>();
+            //     var gameObjectCounts = gameObjects.GroupBy(go => go.name).ToDictionary(g => g.Key, g => g.Count());
+            //     Debug.Log($"DEBUG Top-10 GameObject counts: {string.Join(", ", gameObjectCounts.OrderByDescending(kvp => kvp.Value).Take(10).Select(kvp => kvp.Key + ":" + kvp.Value))}, number of singular GameObjects: {gameObjectCounts.Count(kvp => kvp.Value == 1)}, number of unique GameObjects: {gameObjectCounts.Count}");
+            //     var gameObjectCountDelta = gameObjectCounts.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            //     foreach (var kvp in prevGameObjectCounts) gameObjectCountDelta[kvp.Key] = gameObjectCountDelta.ContainsKey(kvp.Key) ? gameObjectCountDelta[kvp.Key] - kvp.Value : -kvp.Value;
+            //     Debug.Log($"DEBUG GameObject count delta (>1): {string.Join(", ", gameObjectCountDelta.Where(kvp => Math.Abs(kvp.Value) > 1).OrderBy(kvp => Math.Abs(kvp.Value)).Select(kvp => kvp.Key + ":" + kvp.Value))}");
+            //     prevGameObjectCounts = gameObjectCounts;
+            // }
+        }
+
+        // private static Dictionary<string, int> prevSubscriberCounts = [];
+        // public static Dictionary<string, int> GetGameEventsSubscriberCounts()
+        // {
+        //     FieldInfo[] allFields = typeof(GameEvents).GetFields(BindingFlags.Static | BindingFlags.Public);
+        //     Dictionary<string, int> subscriberCounts = [];
+
+        //     foreach (FieldInfo field in allFields)
+        //     {
+        //         object eventInstance = field.GetValue(null);
+        //         if (eventInstance != null && field.FieldType.Name.StartsWith("Event"))
+        //         {
+        //             // 1. Get the private 'events' list from EventVoid or EventData<T>
+        //             FieldInfo eventsField = eventInstance.GetType().GetField(
+        //                 "events",
+        //                 BindingFlags.Instance | BindingFlags.NonPublic
+        //             );
+
+        //             if (eventsField?.GetValue(eventInstance) is IList subscriberList)
+        //                 subscriberCounts[field.Name] = subscriberList.Count;
+        //         }
+        //     }
+        //     return subscriberCounts;
+        // }
 
         /// <summary>
         /// Sort a list of part modules by their proximity to the root part.
