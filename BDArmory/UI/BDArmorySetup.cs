@@ -1817,7 +1817,7 @@ namespace BDArmory.UI
                     showMultiTargetOptions = GUI.Toggle(ButtonRect(++guardLines), showMultiTargetOptions, StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTarget_Config"), showMultiTargetOptions ? SelectedButtonStyle : ButtonStyle);//"Advanced Targeting"
                     if (showMultiTargetOptions)
                     {
-                        guardLines += 0.5f;
+                        guardLines -= 0.25f;
                         if (GUI.Button(new Rect(leftIndent + 16, contentTop + (++guardLines * entryHeight), (columnWidth / 2) - 2 * leftIndent - 16, entryHeight), StringUtils.Localize("#LOC_BDArmory_WMWindow_MultiTargetTurret_Config"), OnGUIWM.multiTargetNumByType ? SelectedButtonStyle : ButtonStyle))//"Advanced Missile Targeting"
                         {
                             OnGUIWM.multiTargetNumByType = !OnGUIWM.multiTargetNumByType;
