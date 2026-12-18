@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Reflection;
 
 using BDArmory.Competition;
 using BDArmory.Control;
@@ -12,7 +13,6 @@ using BDArmory.Settings;
 using BDArmory.Weapons;
 using BDArmory.Weapons.Missiles;
 using BDArmory.UI;
-using BDArmory.VesselSpawning;
 using BDArmory.Modules;
 
 namespace BDArmory.Utils
@@ -96,12 +96,14 @@ namespace BDArmory.Utils
         {
             GameEvents.onVesselPartCountChanged.Add(OnVesselModifiedHandler);
             GameEvents.onVesselLoaded.Add(OnVesselLoaded);
+            GameEvents.onVesselDestroy.Add(OnVesselDestroy); // Note: onVesselWillDestroy and onVesselPartCountChanged can occur in any order, so we must use onVesselDestroy here.
         }
 
         void OnDestroy()
         {
             GameEvents.onVesselPartCountChanged.Remove(OnVesselModifiedHandler);
             GameEvents.onVesselLoaded.Remove(OnVesselLoaded);
+            GameEvents.onVesselDestroy.Remove(OnVesselDestroy);
 
             registry.Clear();
             registryMissileFire.Clear();
@@ -314,6 +316,33 @@ namespace BDArmory.Utils
             if (vessel == null || !registry.ContainsKey(vessel)) return; // If the vessel is null or isn't in the registry, ignore it.
             OnVesselModified(vessel, true); // Force re-scanning the vessel.
         }
+
+        /// <summary>
+        /// Clean up registry entries related the the vessel that is being destroyed.
+        /// Any that are missed here will be cleaned up by the next call to CleanRegistries.
+        /// </summary>
+        /// <param name="vessel">The vessel that is being destroyed.</param>
+        public void OnVesselDestroy(Vessel vessel)
+        {
+            if (vessel is null) return; // It's already gone.
+            registry.Remove(vessel);
+            registryMissileFire.Remove(vessel);
+            registryMissileBase.Remove(vessel);
+            registryBDModulePilotAI.Remove(vessel);
+            registryBDModuleSurfaceAI.Remove(vessel);
+            registryIBDAIControl.Remove(vessel);
+            registryModuleWeapon.Remove(vessel);
+            registryIBDWeapon.Remove(vessel);
+            registryModuleEngines.Remove(vessel);
+            registryModuleIntakes.Remove(vessel);
+            registryModuleCommand.Remove(vessel);
+            registryKerbalSeat.Remove(vessel);
+            registryKerbalEVA.Remove(vessel);
+            registryRepulsorModule.Remove(vessel);
+            registryModuleHMD.Remove(vessel);
+            registryNamedModuleParts.Remove(vessel);
+            vesselPartCounts.Remove(vessel);
+        }
         #endregion
 
         #region Public methods
@@ -439,32 +468,197 @@ namespace BDArmory.Utils
         }
 
         /// <summary>
-        /// Clean out the registries and drop null vessels.
+        /// Clean out the registries by dropping entries keyed by null vessels or with empty lists.
         /// </summary>
         public static void CleanRegistries()
         {
             if (BDArmorySettings.DEBUG_OTHER) Debug.Log($"[BDArmory.VesselModuleRegistry]: Cleaning registries.");
             // General registry.
-            foreach (var vessel in registry.Keys.ToList()) { registry[vessel] = registry[vessel].Where(kvp => kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); } // Remove empty module lists.
             registry = registry.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
+            foreach (var vessel in registry.Keys.ToList()) { registry[vessel] = registry[vessel].Where(kvp => kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); } // Remove empty module lists.
             // Specialised registries.
-            registryMissileFire = registryMissileFire.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryMissileBase = registryMissileBase.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryBDModulePilotAI = registryBDModulePilotAI.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryBDModuleSurfaceAI = registryBDModuleSurfaceAI.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryIBDAIControl = registryIBDAIControl.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryModuleWeapon = registryModuleWeapon.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryIBDWeapon = registryIBDWeapon.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryModuleEngines = registryModuleEngines.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryModuleIntakes = registryModuleIntakes.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryModuleCommand = registryModuleCommand.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryKerbalSeat = registryKerbalSeat.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryKerbalEVA = registryKerbalEVA.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryRepulsorModule = registryRepulsorModule.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
-            registryModuleHMD = registryModuleHMD.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null and empty vessel entries.
+            registryMissileFire = registryMissileFire.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryMissileBase = registryMissileBase.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryBDModulePilotAI = registryBDModulePilotAI.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryBDModuleSurfaceAI = registryBDModuleSurfaceAI.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryIBDAIControl = registryIBDAIControl.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryModuleWeapon = registryModuleWeapon.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryIBDWeapon = registryIBDWeapon.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryModuleEngines = registryModuleEngines.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryModuleIntakes = registryModuleIntakes.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryModuleCommand = registryModuleCommand.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryKerbalSeat = registryKerbalSeat.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryKerbalEVA = registryKerbalEVA.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryRepulsorModule = registryRepulsorModule.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            registryModuleHMD = registryModuleHMD.Where(kvp => kvp.Key != null && kvp.Value.Count > 0).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
             // Named module registry.
             registryNamedModuleParts = registryNamedModuleParts.Where(kvp => kvp.Key != null).ToDictionary(kvp => kvp.Key, kvp => kvp.Value); // Remove null vessel entries. We can't clear the empty entries as we want to know if there are none.
+            // Clean the part counts registry.
+            vesselPartCounts = vesselPartCounts.Where(kvp => kvp.Key != null).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+
+            CleanNonBDArmoryMemoryLeaks();
         }
+
+        /// <summary>
+        /// Various base KSP memory leaks not directly related to BDArmory, but exacerbated by BDA's long-running tournaments.
+        /// </summary>
+        public static void CleanNonBDArmoryMemoryLeaks()
+        {
+            { // FlightGlobals.PersistentLoadedPartIds keeps a list of loaded parts during a flight scene, but doesn't drop references when parts get destroyed.
+                var pids = FlightGlobals.PersistentLoadedPartIds;
+                var deadpids = pids.Keys.Where(k => pids[k] == null).ToList();
+                foreach (var id in deadpids)
+                    pids.Remove(id);
+            }
+            { // Similarly for FlightGlobals.PersistentUnloadedPartIds, which keeps ProtoPartSnapshots references.
+                var pids = FlightGlobals.PersistentUnloadedPartIds;
+                var deadpids = pids.Keys.Where(k => pids[k] == null).ToList();
+                foreach (var id in deadpids)
+                    pids.Remove(id);
+            }
+            { // And for FlightGlobals.PersistentVesselIds, which keeps vessel references.
+                var pids = FlightGlobals.PersistentVesselIds;
+                var deadpids = pids.Keys.Where(k => pids[k] == null).ToList();
+                foreach (var id in deadpids)
+                    pids.Remove(id);
+            }
+            { // Clean up inactive ProtoVessels in the flight state.
+                var protoVessels = HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef == null).ToList();
+                foreach (var protoVessel in protoVessels)
+                {
+                    if (protoVessel == null) continue;
+                    try
+                    {
+                        ShipConstruction.RecoverVesselFromFlight(protoVessel, HighLogic.CurrentGame.flightState, true);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogError($"[BDArmory.VesselModuleRegistry]: Exception thrown while removing vessel: {e.Message}");
+                    }
+                    if (protoVessel == null) continue;
+                    if (protoVessel.protoPartSnapshots != null)
+                    {
+                        foreach (var protoPart in protoVessel.protoPartSnapshots)
+                        {
+                            protoPart.modules.Clear();
+                            protoPart.pVesselRef = null;
+                            protoPart.partRef = null;
+                        }
+                        protoVessel.protoPartSnapshots.Clear();
+                    }
+                }
+            }
+            { // PartSet GameEvent subscriptions.
+              // PartSet.HookEvents() subscribes to onPartResourceFlowStateChange and onPartResourceFlowModeChange and only unsubscribes in its finalizer.
+              // New PartSets are built every time a vessel loses parts.
+
+                // var subscriberCounts = GetGameEventsSubscriberCounts();
+                // var subscriberCountsDelta = subscriberCounts.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+                // foreach (var kvp in prevSubscriberCounts)
+                //     subscriberCountsDelta[kvp.Key] = subscriberCountsDelta.GetValueOrDefault(kvp.Key) - kvp.Value;
+                // foreach(var kvp in subscriberCountsDelta.Where(kvp => kvp.Value != 0).OrderBy(kvp => Math.Abs(kvp.Value)))
+                //     Debug.Log($"DEBUG [{kvp.Key}] Subscriber Count Delta: {subscriberCountsDelta[kvp.Key]} (total: {subscriberCounts.GetValueOrDefault(kvp.Key)})");
+                // prevSubscriberCounts = subscriberCounts;
+            }
+            { // Other subscriptions: ModuleCargoPart, OnEVAContructionMode, ModuleInventoryPart, KerbalEVA.
+            }
+            CheckMemoryUsage();
+#if DEBUG
+            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) CheckNumbersOfThings();
+#endif
+        }
+
+        public static void CheckMemoryUsage()
+        {
+            List<string> strings =
+            [
+                "System memory: " + SystemInfo.systemMemorySize + "MB",
+                "Reserved: " + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / 1024 / 1024 + "MB",
+                "Allocated: " + UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1024 / 1024 + "MB",
+                "Mono heap: " + UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1024 / 1024 + "MB",
+                "Mono used: " + UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1024 / 1024 + "MB",
+                "GfxDriver: " + UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / 1024 / 1024 + "MB",
+                "plus unspecified runtime (native) memory.",
+            ];
+            Debug.Log("[BDArmory.BDACompetitionMode]: Memory Usage: " + string.Join(", ", strings));
+        }
+
+        // private Dictionary<string, int> prevGameObjectCounts = [];
+        public static void CheckNumbersOfThings()
+        {
+            List<string> strings =
+            [
+                "FlightGlobals.Vessels: " + FlightGlobals.Vessels.Count,
+                "EffectBehaviour<ParticleSystem>: " + EffectBehaviour.FindObjectsOfType<ParticleSystem>().Length,
+                "EffectBehaviour<KSPParticleEmitter>: " + EffectBehaviour.FindObjectsOfType<KSPParticleEmitter>().Length,
+                "KSPParticleEmitters: " + FindObjectsOfType<KSPParticleEmitter>().Length,
+                "KSPParticleEmitters including inactive: " + Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Length,
+            ];
+            Debug.Log("DEBUG " + string.Join(", ", strings));
+            Dictionary<string, int> emitterNames = new Dictionary<string, int>();
+            foreach (var pe in Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Cast<KSPParticleEmitter>())
+            {
+                if (!pe.isActiveAndEnabled)
+                {
+                    if (emitterNames.ContainsKey(pe.gameObject.name))
+                        ++emitterNames[pe.gameObject.name];
+                    else
+                        emitterNames.Add(pe.gameObject.name, 1);
+                }
+            }
+            Debug.Log("DEBUG inactive/disabled emitter names: " + string.Join(", ", emitterNames.OrderByDescending(kvp => kvp.Value).Select(pe => pe.Key + ":" + pe.Value)));
+
+            strings.Clear();
+            strings.Add("Parts: " + FindObjectsOfType<Part>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Part)).Length);
+            strings.Add("Vessels: " + FindObjectsOfType<Vessel>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Vessel)).Length);
+            strings.Add("GameObjects: " + FindObjectsOfType<GameObject>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(GameObject)).Length);
+            strings.Add($"FlightState ProtoVessels: {HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef != null).Count()} active of {HighLogic.CurrentGame.flightState.protoVessels.Count}");
+            Debug.Log("DEBUG " + string.Join(", ", strings));
+
+            strings.Clear();
+            foreach (var pool in FindObjectsOfType<ObjectPool>())
+                strings.Add($"{pool.poolObjectName}:{pool.size}");
+            Debug.Log("DEBUG Object Pools: " + string.Join(", ", strings));
+
+            // {
+            //     var gameObjects = FindObjectsOfType<GameObject>();
+            //     var gameObjectCounts = gameObjects.GroupBy(go => go.name).ToDictionary(g => g.Key, g => g.Count());
+            //     Debug.Log($"DEBUG Top-10 Active GameObject counts: {string.Join(", ", gameObjectCounts.OrderByDescending(kvp => kvp.Value).Take(10).Select(kvp => kvp.Key + ":" + kvp.Value))}, number of singular Active GameObjects: {gameObjectCounts.Count(kvp => kvp.Value == 1)}, number of unique Active GameObjects: {gameObjectCounts.Count}");
+            // }
+            // {
+            //     var gameObjects = Resources.FindObjectsOfTypeAll<GameObject>();
+            //     var gameObjectCounts = gameObjects.GroupBy(go => go.name).ToDictionary(g => g.Key, g => g.Count());
+            //     Debug.Log($"DEBUG Top-10 GameObject counts: {string.Join(", ", gameObjectCounts.OrderByDescending(kvp => kvp.Value).Take(10).Select(kvp => kvp.Key + ":" + kvp.Value))}, number of singular GameObjects: {gameObjectCounts.Count(kvp => kvp.Value == 1)}, number of unique GameObjects: {gameObjectCounts.Count}");
+            //     var gameObjectCountDelta = gameObjectCounts.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            //     foreach (var kvp in prevGameObjectCounts) gameObjectCountDelta[kvp.Key] = gameObjectCountDelta.ContainsKey(kvp.Key) ? gameObjectCountDelta[kvp.Key] - kvp.Value : -kvp.Value;
+            //     Debug.Log($"DEBUG GameObject count delta (>1): {string.Join(", ", gameObjectCountDelta.Where(kvp => Math.Abs(kvp.Value) > 1).OrderBy(kvp => Math.Abs(kvp.Value)).Select(kvp => kvp.Key + ":" + kvp.Value))}");
+            //     prevGameObjectCounts = gameObjectCounts;
+            // }
+        }
+
+        // private static Dictionary<string, int> prevSubscriberCounts = [];
+        // public static Dictionary<string, int> GetGameEventsSubscriberCounts()
+        // {
+        //     FieldInfo[] allFields = typeof(GameEvents).GetFields(BindingFlags.Static | BindingFlags.Public);
+        //     Dictionary<string, int> subscriberCounts = [];
+
+        //     foreach (FieldInfo field in allFields)
+        //     {
+        //         object eventInstance = field.GetValue(null);
+        //         if (eventInstance != null && field.FieldType.Name.StartsWith("Event"))
+        //         {
+        //             // 1. Get the private 'events' list from EventVoid or EventData<T>
+        //             FieldInfo eventsField = eventInstance.GetType().GetField(
+        //                 "events",
+        //                 BindingFlags.Instance | BindingFlags.NonPublic
+        //             );
+
+        //             if (eventsField?.GetValue(eventInstance) is IList subscriberList)
+        //                 subscriberCounts[field.Name] = subscriberList.Count;
+        //         }
+        //     }
+        //     return subscriberCounts;
+        // }
 
         /// <summary>
         /// Sort a list of part modules by their proximity to the root part.

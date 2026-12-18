@@ -453,7 +453,7 @@ namespace BDArmory.Competition
 
         public void ResetCompetitionStuff(string tag = "", bool preSpawn = false)
         {
-            // reinitilize everything when the button get hit.
+            // reinitialize everything when the button get hit.
             CompetitionID = (int)DateTime.UtcNow.Subtract(new DateTime(2020, 1, 1)).TotalSeconds;
             competitionTag = tag;
             VesselModuleRegistry.CleanRegistries();
@@ -713,8 +713,6 @@ namespace BDArmory.Competition
 
             //clear target database so pilots don't attack yet
             BDATargetManager.ClearDatabase();
-            CleanUpKSPsDeadReferences();
-            RunDebugChecks();
 
             if (pilots.Count < (competitionType != CompetitionType.WAYPOINTS ? 2 : 1))
             {
@@ -2178,7 +2176,7 @@ namespace BDArmory.Competition
             decisionTick = BDArmorySettings.COMPETITION_KILLER_GM_FREQUENCY > 60 ? -1 : Planetarium.GetUniversalTime() + BDArmorySettings.COMPETITION_KILLER_GM_FREQUENCY;
             if (!killerGMenabled) return;
             if (Planetarium.GetUniversalTime() - competitionStartTime < BDArmorySettings.COMPETITION_KILLER_GM_GRACE_PERIOD) return;
-            // arbitrary and capbricious decisions of life and death
+            // arbitrary and capricious decisions of life and death
 
             bool hasFired = true;
             Vessel worstVessel = null;
@@ -4079,67 +4077,6 @@ namespace BDArmory.Competition
         }
         #endregion
 
-        public void CheckMemoryUsage() // DEBUG
-        {
-            List<string> strings =
-            [
-                "System memory: " + SystemInfo.systemMemorySize + "MB",
-                "Reserved: " + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / 1024 / 1024 + "MB",
-                "Allocated: " + UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1024 / 1024 + "MB",
-                "Mono heap: " + UnityEngine.Profiling.Profiler.GetMonoHeapSizeLong() / 1024 / 1024 + "MB",
-                "Mono used: " + UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() / 1024 / 1024 + "MB",
-                "GfxDriver: " + UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver() / 1024 / 1024 + "MB",
-                "plus unspecified runtime (native) memory.",
-            ];
-            Debug.Log("[BDArmory.BDACompetitionMode]: Memory Usage: " + string.Join(", ", strings));
-        }
-
-        public void CheckNumbersOfThings() // DEBUG
-        {
-            List<string> strings =
-            [
-                "FlightGlobals.Vessels: " + FlightGlobals.Vessels.Count,
-                "Non-competitors to remove: " + nonCompetitorsToRemove.Count,
-                "EffectBehaviour<ParticleSystem>: " + EffectBehaviour.FindObjectsOfType<ParticleSystem>().Length,
-                "EffectBehaviour<KSPParticleEmitter>: " + EffectBehaviour.FindObjectsOfType<KSPParticleEmitter>().Length,
-                "KSPParticleEmitters: " + FindObjectsOfType<KSPParticleEmitter>().Length,
-                "KSPParticleEmitters including inactive: " + Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Length,
-            ];
-            Debug.Log("DEBUG " + string.Join(", ", strings));
-            Dictionary<string, int> emitterNames = new Dictionary<string, int>();
-            foreach (var pe in Resources.FindObjectsOfTypeAll(typeof(KSPParticleEmitter)).Cast<KSPParticleEmitter>())
-            {
-                if (!pe.isActiveAndEnabled)
-                {
-                    if (emitterNames.ContainsKey(pe.gameObject.name))
-                        ++emitterNames[pe.gameObject.name];
-                    else
-                        emitterNames.Add(pe.gameObject.name, 1);
-                }
-            }
-            Debug.Log("DEBUG inactive/disabled emitter names: " + string.Join(", ", emitterNames.OrderByDescending(kvp => kvp.Value).Select(pe => pe.Key + ":" + pe.Value)));
-
-            strings.Clear();
-            strings.Add("Parts: " + FindObjectsOfType<Part>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Part)).Length);
-            strings.Add("Vessels: " + FindObjectsOfType<Vessel>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(Vessel)).Length);
-            strings.Add("GameObjects: " + FindObjectsOfType<GameObject>().Length + " active of " + Resources.FindObjectsOfTypeAll(typeof(GameObject)).Length);
-            strings.Add($"FlightState ProtoVessels: {HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef != null).Count()} active of {HighLogic.CurrentGame.flightState.protoVessels.Count}");
-            Debug.Log("DEBUG " + string.Join(", ", strings));
-
-            strings.Clear();
-            foreach (var pool in FindObjectsOfType<ObjectPool>())
-                strings.Add($"{pool.poolObjectName}:{pool.size}");
-            Debug.Log("DEBUG Object Pools: " + string.Join(", ", strings));
-        }
-
-        public void RunDebugChecks()
-        {
-            CheckMemoryUsage();
-#if DEBUG
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) CheckNumbersOfThings();
-#endif
-        }
-
         public IEnumerator CheckGCPerformance()
         {
             var wait = new WaitForFixedUpdate();
@@ -4395,54 +4332,6 @@ namespace BDArmory.Competition
             Debug.Log($"DEBUG {Time.realtimeSinceStartup - startRealTime}s {500} iters: {countParts} WMs on {countVessels} vessels (using VesselModuleRegistry)");
 
             competitionStatus.Add("Done.");
-        }
-
-        public void CleanUpKSPsDeadReferences()
-        {
-            var toRemove = new List<uint>();
-            foreach (var key in FlightGlobals.PersistentVesselIds.Keys)
-                if (FlightGlobals.PersistentVesselIds[key] == null) toRemove.Add(key);
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {toRemove.Count} null persistent vessel references.");
-            foreach (var key in toRemove) FlightGlobals.PersistentVesselIds.Remove(key);
-
-            toRemove.Clear();
-            foreach (var key in FlightGlobals.PersistentLoadedPartIds.Keys)
-                if (FlightGlobals.PersistentLoadedPartIds[key] == null) toRemove.Add(key);
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {toRemove.Count} null persistent loaded part references.");
-            foreach (var key in toRemove) FlightGlobals.PersistentLoadedPartIds.Remove(key);
-
-            // Usually doesn't find any.
-            toRemove.Clear();
-            foreach (var key in FlightGlobals.PersistentUnloadedPartIds.Keys)
-                if (FlightGlobals.PersistentUnloadedPartIds[key] == null) toRemove.Add(key);
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {toRemove.Count} null persistent unloaded part references.");
-            foreach (var key in toRemove) FlightGlobals.PersistentUnloadedPartIds.Remove(key);
-
-            var protoVessels = HighLogic.CurrentGame.flightState.protoVessels.Where(pv => pv.vesselRef == null).ToList();
-            if (BDArmorySettings.DEBUG_SETTINGS_TOGGLE) if (protoVessels.Count > 0) { Debug.Log($"[BDArmory.BDACompetitionMode]: DEBUG Found {protoVessels.Count} inactive ProtoVessels in flightState."); }
-            foreach (var protoVessel in protoVessels)
-            {
-                if (protoVessel == null) continue;
-                try
-                {
-                    ShipConstruction.RecoverVesselFromFlight(protoVessel, HighLogic.CurrentGame.flightState, true);
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[BDArmory.BDACompetitionMode]: Exception thrown while removing vessel: {e.Message}");
-                }
-                if (protoVessel == null) continue;
-                if (protoVessel.protoPartSnapshots != null)
-                {
-                    foreach (var protoPart in protoVessel.protoPartSnapshots)
-                    {
-                        protoPart.modules.Clear();
-                        protoPart.pVesselRef = null;
-                        protoPart.partRef = null;
-                    }
-                    protoVessel.protoPartSnapshots.Clear();
-                }
-            }
         }
     }
 }
